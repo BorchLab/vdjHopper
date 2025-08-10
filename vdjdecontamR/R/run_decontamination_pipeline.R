@@ -1,0 +1,70 @@
+#' Run the Full VDJ Decontamination Pipeline
+#'
+#' This is the main wrapper function that executes the entire VDJ decontamination
+#' pipeline, from raw BAM and FASTQ files to cleaned FASTQ files.
+#'
+#' @param vdj_dir A string specifying the path to the top-level Cell Ranger VDJ
+#'   output directory.
+#' @param fastq_dir A string specifying the path to the directory containing the
+#'   raw FASTQ files.
+#' @param output_dir A string specifying the path to the directory where all
+#'   output, including cleaned FASTQ files, will be written.
+#' @param contamination_threshold A numeric value between 0 and 1 for the
+#'   contamination threshold. Default is 0.8.
+#'
+#' @return Invisibly returns \code{TRUE} if the pipeline completes successfully.
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' # This is a placeholder for an example
+#' # run_decontamination_pipeline(
+#' #   vdj_dir = "/path/to/vdj_output",
+#' #   fastq_dir = "/path/to/fastq_files",
+#' #   output_dir = "/path/to/decontam_output"
+#' # )
+#' }
+run_decontamination_pipeline <- function(vdj_dir, fastq_dir, output_dir, contamination_threshold = 0.8) {
+
+  # --- 1. Input Validation ---
+  if (!dir.exists(vdj_dir)) stop("VDJ directory not found: ", vdj_dir)
+  if (!dir.exists(fastq_dir)) stop("FASTQ directory not found: ", fastq_dir)
+  if (!dir.exists(output_dir)) {
+    message("Creating output directory: ", output_dir)
+    dir.create(output_dir, recursive = TRUE)
+  }
+
+  # --- 2. Run Pipeline Steps ---
+  message("Step 1: Extracting cell barcodes and UMIs from BAM files...")
+  cell_umi_data <- extract_cell_umis(vdj_dir)
+  message("  ...found ", nrow(cell_umi_data), " total reads with cell barcodes and UMIs.")
+
+  message("\nStep 2: Identifying potentially contaminated cellUMIs...")
+  contaminated_data <- identify_contaminants(cell_umi_data)
+  message("  ...found ", nrow(contaminated_data), " potentially contaminated cellUMIs.")
+
+  if (nrow(contaminated_data) == 0) {
+    message("\nNo contamination found. Copying original FASTQ files to output directory.")
+    cleaned_fastq_dir <- file.path(output_dir, "cleaned_fastqs")
+    reads_to_remove <- data.table::data.table(sample = character(), read_id = character())
+    filter_fastqs(reads_to_remove, fastq_dir, cleaned_fastq_dir)
+    message("\nPipeline complete!")
+    return(invisible(TRUE))
+  }
+
+
+  message("\nStep 3: Resolving contaminants with threshold ", contamination_threshold, "...")
+  resolved_contaminants <- resolve_contaminants(contaminated_data, contamination_threshold)
+  message("  ...identified cellUMIs to remove from ", uniqueN(resolved_contaminants$sample), " samples.")
+
+  message("\nStep 4: Getting specific read IDs to remove...")
+  reads_to_remove <- get_reads_to_remove(resolved_contaminants, cell_umi_data)
+  message("  ...identified ", nrow(reads_to_remove), " total reads to remove.")
+
+  message("\nStep 5: Filtering FASTQ files...")
+  cleaned_fastq_dir <- file.path(output_dir, "cleaned_fastqs")
+  filter_fastqs(reads_to_remove, fastq_dir, cleaned_fastq_dir)
+
+  message("\nPipeline complete! Cleaned FASTQ files are in: ", cleaned_fastq_dir)
+  return(invisible(TRUE))
+}

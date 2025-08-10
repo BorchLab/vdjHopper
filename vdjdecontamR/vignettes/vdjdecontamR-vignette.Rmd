@@ -1,0 +1,117 @@
+---
+title: "Using vdjdecontamR to Remove Barcode Contamination"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Using vdjdecontamR to Remove Barcode Contamination}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+library(vdjdecontamR)
+library(data.table)
+```
+
+## Introduction
+
+In single-cell sequencing experiments, particularly with the 10x Genomics platform, a phenomenon known as "barcode hopping" or "index switching" can occur. This results in reads from one cell being incorrectly assigned the cell barcode of another. In VDJ sequencing, where we are analyzing T-cell receptor (TCR) or B-cell receptor (BCR) sequences, this can lead to the incorrect assignment of a VDJ sequence to a cell, confounding downstream analyses.
+
+The `vdjdecontamR` package provides a workflow to identify and remove these contaminating reads, ensuring higher data quality. This vignette walks through the process step by step.
+
+## The Workflow
+
+The decontamination process consists of several steps, which can be run individually or all at once with a wrapper function. Here, we will demonstrate the workflow using simulated data.
+
+### Step 1: Extracting Cell Barcodes and UMIs
+
+The first step is to read the `all_contig.bam` files produced by Cell Ranger to extract the read identifiers, cell barcodes, and UMIs. The `extract_cell_umis()` function would be used for this on real data.
+
+For this vignette, let's create a sample dataset. Imagine we have two samples, "SampleA" and "SampleB".
+
+```{r create-mock-data}
+# Mock data representing output from extract_cell_umis()
+mock_cell_umi_data <- data.table(
+  read_id = paste0("read", 1:15),
+  cell_barcode = c(rep("AAACCTGAGT", 10), rep("AAACCTGCCA", 5)),
+  umi_seq = c(
+    rep("CCT", 5),      # Real UMI in SampleA
+    rep("GGT", 3),      # Contaminant UMI from SampleB
+    rep("TTA", 2),      # Unique UMI in SampleA
+    rep("GGT", 4),      # Real UMI in SampleB
+    "AAA"               # Unique UMI in SampleB
+  ),
+  sample = c(rep("SampleA", 10), rep("SampleB", 5))
+)
+
+# Let's create a cell_umi identifier for clarity
+mock_cell_umi_data[, cell_umi := paste(cell_barcode, umi_seq, sep = "_")]
+
+print(mock_cell_umi_data)
+```
+In this mock data, the cell-UMI `AAACCTGCCA_GGT` is present in both SampleA (3 reads) and SampleB (4 reads). This is a potential case of contamination.
+
+### Step 2: Identifying Potential Contaminants
+
+The `identify_contaminants()` function scans this data to find cellUMIs present in more than one sample.
+
+```{r identify-contaminants}
+# On real data: contaminated_data <- identify_contaminants(cell_umi_data)
+# Using our mock data:
+contaminated_data <- identify_contaminants(mock_cell_umi_data)
+
+print(contaminated_data)
+```
+The output shows that one cellUMI was found in 2 samples, and it gives the counts for each.
+
+### Step 3: Resolving Contamination
+
+Now we apply the "Cambridge Method" using `resolve_contaminants()` to decide which reads to remove. We use a threshold (default 0.8) to determine if a cellUMI is "real" in one sample or contamination in all.
+
+The swap fraction for `AAACCTGCCA_GGT` is `max(3, 4) / (3 + 4) = 4 / 7 = 0.57`.
+Since `0.57 < 0.8`, the cellUMI will be removed from *both* samples.
+
+```{r resolve-contaminants}
+# On real data: resolved <- resolve_contaminants(contaminated_data)
+# Using our mock data:
+resolved <- resolve_contaminants(contaminated_data, contamination_threshold = 0.8)
+
+print(resolved)
+```
+The output is a table telling us to remove `AAACCTGCCA_GGT` from both `SampleA` and `SampleB`.
+
+### Step 4: Getting Specific Read IDs
+
+The `get_reads_to_remove()` function takes this decision and finds the specific read IDs that correspond to the cellUMIs to be removed.
+
+```{r get-reads-to-remove}
+# On real data: reads_to_remove <- get_reads_to_remove(resolved, cell_umi_data)
+# Using our mock data:
+reads_to_remove <- get_reads_to_remove(resolved, mock_cell_umi_data)
+
+print(reads_to_remove)
+```
+This gives us the final list of 7 reads that need to be filtered out from the FASTQ files for SampleA and SampleB.
+
+### Step 5: Filtering FASTQ Files
+
+The final step, `filter_fastqs()`, would take this list and the path to the raw FASTQ files and write new, cleaned FASTQ files. As this function interacts with the file system, we won't run it in the vignette.
+
+### The All-in-One Wrapper
+
+For convenience, the `run_decontamination_pipeline()` function wraps all these steps into a single call.
+
+```r
+# Fictional paths for demonstration
+vdj_dir <- "/path/to/vdj"
+fastq_dir <- "/path/to/fastqs"
+output_dir <- "/path/to/output"
+
+# A single call to run the entire pipeline
+# run_decontamination_pipeline(vdj_dir, fastq_dir, output_dir)
+```
+
+This makes it easy to apply the entire decontamination workflow to your 10x VDJ data.
