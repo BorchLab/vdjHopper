@@ -1,0 +1,24 @@
+Package: vdjHopper
+Title: VDJ Decontamination and Cleaning Tools for Single-Cell VDJ Sequencing Data
+Version: 0.99.0
+Authors@R: c(
+    person(given = "Nick", family = "Borcherding", role = c("aut", "cre"), email = "ncborch@gmail.com"))
+Description: A series of tools to clean single-cell VDJ sequencing. The major functionality included identifying and removing contaminated reads that arise from barcode hopping. In addition, vdjHopper offer empiric-based chain imputation and filtering to identify high-quality dual chain assignments. 
+License: MIT
+Encoding: UTF-8
+LazyData: true
+Imports:
+    Rsamtools,
+    ShortRead,
+    data.table,
+    dplyr
+Suggests:
+    testthat,
+    roxygen2,
+    knitr,
+    rmarkdown
+VignetteBuilder: knitr
+RoxygenNote: 7.1.2
+Language: en-US
+URL: https://github.com/BorchLab/vdjHopper/
+BugReports: https://github.com/BorchLab/vdjHopper/issues

@@ -1,31 +1,15 @@
----
-output: github_document
----
+# vdjHopper
 
-<!-- README.md is generated from README.Rmd. Please edit that file -->
-
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>",
-  fig.path = "man/figures/README-",
-  out.width = "100%"
-)
-```
-
-# vdjdecontamR
-
-The goal of vdjdecontamR is to provide a tool to identify and remove contaminating reads from single-cell VDJ sequencing data that can arise from barcode hopping during 10x Genomics library preparation.
+The goal of vdjHopper is to provide a tool to identify and remove contaminating reads from single-cell VDJ sequencing data that can arise from barcode hopping during 10x Genomics library preparation.
 
 This package is an R-based implementation of the pipeline originally developed by the Wilson Lab at UCSF, available here: [SingleCellVDJdecontamination](https://github.com/UCSF-Wilson-Lab/SingleCellVDJdecontamination).
 
 ## Installation
 
-You will be able to install the development version of vdjdecontamR from [GitHub](https://github.com) with:
+You will be able to install the development version of vdjHopper from [GitHub](https://github.com) with:
 
 ```r
-# install.packages("devtools")
-# devtools::install_github("your-github-repo/vdjdecontamR")
+# devtools::install_github("BorchLab/vdjHopper")
 ```
 
 ## Quick Start Example
@@ -33,7 +17,7 @@ You will be able to install the development version of vdjdecontamR from [GitHub
 The main function of the package is `run_decontamination_pipeline()`, which executes the entire workflow. You need to provide paths to your Cell Ranger VDJ output directory, the corresponding raw FASTQ files, and a directory where the cleaned files will be saved.
 
 ```r
-library(vdjdecontamR)
+library(vdjHopper)
 
 # --- Define paths ---
 # Path to the top-level directory containing Cell Ranger VDJ outputs
