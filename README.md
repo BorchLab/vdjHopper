@@ -2,7 +2,7 @@
 
 <img align="right" src="https://github.com/ncborcherding/vdjHopper/blob/main/www/vdjhopper_hex.png" width="305" height="352">
 
-The goal of vdjHopper is to provide a tool to identify and remove contaminating reads from single-cell VDJ sequencing data that can arise from barcode hopping during 10x Genomics library preparation.
+The goal of vdjHopper is to provide a comprehensive suite of tools for cleaning and processing single-cell V(D)J sequencing data. The core functionality is the identification and removal of contaminating reads that arise from barcode hopping during library preparation. The package also provides an integrated workflow to run IgBLAST for V(D)J gene assignment on the decontaminated sequences. Finally, vdjHopper includes a novel Expectation-Maximization algorithm to perform TCR/BCR chain pairing, allowing for the imputation of missing chains and the identification of high-quality, dual-chain receptor pairs from the cleaned data.
 
 ## Installation
 
