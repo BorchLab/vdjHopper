@@ -1,10 +1,10 @@
 # vdjHopper
 
+<img align="right" src="https://github.com/ncborcherding/vdjHopper/blob/main/www/vdjhopper_hex.png" width="305" height="352">
+
 The goal of vdjHopper is to provide a tool to identify and remove contaminating reads from single-cell VDJ sequencing data that can arise from barcode hopping during 10x Genomics library preparation.
 
 This package is an R-based implementation of the pipeline originally developed by the Wilson Lab at UCSF, available here: [SingleCellVDJdecontamination](https://github.com/UCSF-Wilson-Lab/SingleCellVDJdecontamination).
-
-<img align="right" src="https://github.com/ncborcherding/vdjHopper/blob/main/www/vdjhopper_hex.png" width="305" height="352">
 
 ## Installation
 
