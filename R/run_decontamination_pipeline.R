@@ -11,6 +11,10 @@
 #'   output, including cleaned FASTQ files, will be written.
 #' @param contamination_threshold A numeric value between 0 and 1 for the
 #'   contamination threshold. Default is 0.8.
+#' @param run_igblast A boolean indicating whether to run IgBLAST on the
+#'  cleaned FASTQ files. Default is \code{FALSE}.
+#' @param igblast_args A list of arguments to pass to the \code{runIgBlast}
+#'   function. See \code{?runIgBlast} for details.
 #'
 #' @return Invisibly returns \code{TRUE} if the pipeline completes successfully.
 #' @export
@@ -24,7 +28,8 @@
 #' #   output_dir = "/path/to/decontam_output"
 #' # )
 #' }
-run_decontamination_pipeline <- function(vdj_dir, fastq_dir, output_dir, contamination_threshold = 0.8) {
+run_decontamination_pipeline <- function(vdj_dir, fastq_dir, output_dir, contamination_threshold = 0.8,
+                                       run_igblast = FALSE, igblast_args = list()) {
 
   # --- 1. Input Validation ---
   if (!dir.exists(vdj_dir)) stop("VDJ directory not found: ", vdj_dir)
@@ -65,6 +70,32 @@ run_decontamination_pipeline <- function(vdj_dir, fastq_dir, output_dir, contami
   cleaned_fastq_dir <- file.path(output_dir, "cleaned_fastqs")
   filter_fastqs(reads_to_remove, fastq_dir, cleaned_fastq_dir)
 
-  message("\nPipeline complete! Cleaned FASTQ files are in: ", cleaned_fastq_dir)
+  message("\nDecontamination complete! Cleaned FASTQ files are in: ", cleaned_fastq_dir)
+
+  # --- 6. Optionally Run IgBLAST ---
+  if (run_igblast) {
+    message("\nStep 6: Running IgBLAST on cleaned FASTQ files...")
+    if (!"igdata" %in% names(igblast_args)) {
+      stop("`igblast_args` must contain a path to `igdata`.")
+    }
+
+    # Find all the cleaned FASTQ files
+    cleaned_files <- list.files(cleaned_fastq_dir,
+                                pattern = "\\.fastq$|\\.fq$|\\.fastq\\.gz$|\\.fq\\.gz$",
+                                recursive = TRUE, full.names = TRUE)
+
+    if (length(cleaned_files) == 0) {
+      warning("No cleaned FASTQ files found to run IgBLAST on.")
+    } else {
+      for (fq_file in cleaned_files) {
+        message("  -> Running IgBLAST on: ", basename(fq_file))
+        igblast_args_final <- c(list(query_file = fq_file), igblast_args)
+        do.call(runIgBlast, igblast_args_final)
+      }
+    }
+    message("\nIgBLAST processing complete.")
+  }
+
+  message("\nPipeline complete!")
   return(invisible(TRUE))
 }
