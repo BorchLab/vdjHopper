@@ -54,14 +54,15 @@ The pipeline will print progress messages as it runs and, upon completion, the `
 To use this functionality, you must have:
 1.  **NCBI IgBLAST installed** and the `igblastn` executable in your system's PATH.
 2.  **An IgBLAST database** downloaded and configured. You can use the helper functions in `vdjHopper` to do this:
-    ```r
-    # Download and set up the IgBLAST database
-    downloadIgBlastDb(outdir = "igblast_db")
 
-    # Or, for more control, download from IMGT and build the database
-    downloadIMGT(outdir = "imgt_germlines", species = "human")
-    createIgBlastDb(imgt_dir = "imgt_germlines", outdir = "igblast_db")
-    ```
+```r
+# Download and set up the IgBLAST database
+downloadIgBlastDb(outdir = "igblast_db")
+
+# Or, for more control, download from IMGT and build the database
+downloadIMGT(outdir = "imgt_germlines", species = "human")
+createIgBlastDb(imgt_dir = "imgt_germlines", outdir = "igblast_db")
+```
 
 ### Integrated Workflow
 
