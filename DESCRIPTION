@@ -3,7 +3,7 @@ Title: VDJ Decontamination and Cleaning Tools for Single-Cell VDJ Sequencing Dat
 Version: 0.99.0
 Authors@R: c(
     person(given = "Nick", family = "Borcherding", role = c("aut", "cre"), email = "ncborch@gmail.com"))
-Description: A series of tools to clean single-cell VDJ sequencing. The major functionality included identifying and removing contaminated reads that arise from barcode hopping. In addition, vdjHopper offer empiric-based chain imputation and filtering to identify high-quality dual chain assignments. 
+Description: Provides a comprehensive suite of tools for cleaning and processing single-cell V(D)J sequencing data. The core functionality is the identification and removal of contaminating reads that arise from barcode hopping during library preparation. The package also provides an integrated workflow to run IgBLAST for V(D)J gene assignment on the decontaminated sequences. Finally, vdjHopper includes a novel Expectation-Maximization algorithm to perform TCR/BCR chain pairing, allowing for the imputation of missing chains and the identification of high-quality, dual-chain receptor pairs from the cleaned data.
 License: MIT
 Encoding: UTF-8
 LazyData: true

@@ -191,35 +191,44 @@ writeLines(fasta_content, fasta_file)
 # )
 ```
 
-## Workflow 3: Chain Pairing
+## Workflow 3: Integrated Chain Pairing
 
-After running IgBLAST with the AIRR output format (`-outfmt 19`), the `pair_chains()` function can be used to determine the most likely chain pairs for each cell.
+While `pair_chains()` can be used as a standalone function, the easiest way to perform chain pairing is by integrating it directly into the main `run_decontamination_pipeline()` workflow. This ensures that pairing is run on the cleaned FASTQ files after they have been annotated with IgBLAST.
 
-### Mock Data Setup
+### Integrated Pipeline Run
 
-Let's create a mock IgBLAST output file in AIRR format.
+To run the full workflow including chain pairing, we set `run_igblast = TRUE` and `run_pairing = TRUE`.
 
-```{r mock-igblast-output}
-mock_airr_file <- file.path(temp_dir, "mock_igblast.tsv")
-airr_data <- data.table(
-  sequence_id = paste0("seq", 1:5),
-  cell_barcode = c("cell1", "cell1", "cell2", "cell2", "cell3"),
-  locus = c("TRA", "TRB", "TRA", "TRB", "TRA"),
-  v_call = c("TRAV1", "TRBV1", "TRAV1", "TRBV2", "TRAV2"),
-  cdr3_aa = c("alpha1", "beta1", "alpha1", "beta2", "alpha2")
+**Note:** This requires a functioning IgBLAST installation and a local IgBLAST database. The following code demonstrates the function call but is not evaluated in this vignette to avoid system dependencies. You would replace the mock directories and dummy database paths with your actual paths.
+
+```{r integrated-pairing-run, eval=FALSE}
+# This is a conceptual example.
+# In a real run, you would provide paths to your actual data
+# and a real IgBLAST database.
+
+# Run the full pipeline
+run_decontamination_pipeline(
+  vdj_dir = mock_vdj_dir,
+  fastq_dir = mock_fastq_dir,
+  output_dir = mock_output_dir,
+  run_igblast = TRUE,
+  igblast_args = list(
+    igdata = "/path/to/your/igblast_db", # IMPORTANT: Provide a real path
+    organism = "human",
+    output_format = "airr"
+  ),
+  run_pairing = TRUE,
+  pairing_args = list(
+    chain_type = "TCR"
+  )
 )
-fwrite(airr_data, mock_airr_file, sep = "\t")
+
+# After the run, the results would be in a file like:
+# paired_results <- fread(file.path(mock_output_dir, "paired_chains.tsv"))
+# print(paired_results)
 ```
 
-### Run Pairing
-
-The `pair_chains` function uses an EM algorithm to find the best pairs.
-
-```{r pair-chains}
-paired <- pair_chains(mock_airr_file, chain_type = "TCR")
-print(paired)
-```
-The output shows the paired chains for each cell. Cell 3 had only an alpha chain, and its beta chain was imputed based on the frequencies observed in other cells.
+This integrated approach is recommended as it simplifies the workflow by combining decontamination, annotation, and pairing into a single command. The final output, `paired_chains.tsv`, will contain a table of the most likely receptor pairs for each cell, including imputed pairs for single-chain cells.
 
 ```{r cleanup, include=FALSE}
 # Clean up the temporary directory

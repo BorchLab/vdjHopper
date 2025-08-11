@@ -37,7 +37,12 @@ run_decontamination_pipeline(
   vdj_dir = vdj_output_dir,
   fastq_dir = raw_fastq_dir,
   output_dir = output_dir,
-  contamination_threshold = 0.8
+  contamination_threshold = 0.8,
+  # Optionally, run IgBLAST and chain pairing
+  # run_igblast = TRUE,
+  # igblast_args = list(igdata = "igblast_db", organism = "human", output_format = "airr"),
+  # run_pairing = TRUE,
+  # pairing_args = list(chain_type = "TCR")
 )
 ```
 
@@ -86,6 +91,49 @@ run_decontamination_pipeline(
 ```
 
 This will first run the decontamination and then execute `runIgBlast` on each of the cleaned FASTQ files. The resulting IgBLAST output files (in AIRR format in this example) will be saved in the same directory as the cleaned FASTQs.
+
+## TCR/BCR Chain Pairing
+
+After running decontamination and IgBLAST, `vdjHopper` can take the analysis one step further by identifying paired TCR or BCR chains. This is useful for reconstructing the full receptor for each cell. The package uses an Expectation-Maximization (EM) algorithm to determine the most likely chain pairings based on their co-occurrence in cells. A key feature of this method is its ability to **impute** a likely partner for chains that are observed alone in a cell, increasing the number of identifiable full receptors.
+
+### Prerequisites
+
+To use the chain pairing functionality, you must have already run IgBLAST on your data within the pipeline, as the pairing algorithm requires AIRR-formatted IgBLAST output. Therefore, you must:
+1.  Set `run_igblast = TRUE`.
+2.  Ensure that `igblast_args` contains `output_format = "airr"`.
+
+### Integrated Workflow
+
+To run chain pairing as part of the pipeline, set `run_pairing = TRUE` and provide any necessary arguments to the `pair_chains` function via the `pairing_args` parameter.
+
+```r
+# Define IgBLAST arguments (must be AIRR format)
+igblast_args <- list(
+  igdata = "igblast_db",
+  organism = "human",
+  loci = "ig",
+  output_format = "airr"
+)
+
+# Define pairing arguments
+pairing_args <- list(
+  chain_type = "TCR", # or "BCR"
+  max_iter = 100
+)
+
+# Run the full pipeline including chain pairing
+run_decontamination_pipeline(
+  vdj_dir = vdj_output_dir,
+  fastq_dir = raw_fastq_dir,
+  output_dir = output_dir,
+  run_igblast = TRUE,
+  igblast_args = igblast_args,
+  run_pairing = TRUE,
+  pairing_args = pairing_args
+)
+```
+
+This will run the decontamination, then IgBLAST, and finally the chain pairing. The result is a table of paired chains, which will be saved as `paired_chains.tsv` in your `output_dir`. This file will contain the cell barcode, the identified alpha/heavy and beta/light chains, and a column indicating whether a pair was imputed.
 
 ## Bug Reports/New Features
 
