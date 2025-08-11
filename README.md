@@ -44,3 +44,46 @@ run_decontamination_pipeline(
 ```
 
 The pipeline will print progress messages as it runs and, upon completion, the `output_dir` will contain a `cleaned_fastqs` subdirectory with the decontaminated FASTQ files, organized by sample. Samples with no detected contamination will have their original FASTQ files copied over.
+
+## Running IgBLAST after Decontamination
+
+`vdjHopper` can also run IgBLAST on the decontaminated FASTQ files to perform V(D)J gene assignment.
+
+### Prerequisites
+
+To use this functionality, you must have:
+1.  **NCBI IgBLAST installed** and the `igblastn` executable in your system's PATH.
+2.  **An IgBLAST database** downloaded and configured. You can use the helper functions in `vdjHopper` to do this:
+    ```r
+    # Download and set up the IgBLAST database
+    downloadIgBlastDb(outdir = "igblast_db")
+
+    # Or, for more control, download from IMGT and build the database
+    downloadIMGT(outdir = "imgt_germlines", species = "human")
+    createIgBlastDb(imgt_dir = "imgt_germlines", outdir = "igblast_db")
+    ```
+
+### Integrated Workflow
+
+To run IgBLAST as part of the decontamination pipeline, set `run_igblast = TRUE` and provide the necessary arguments for IgBLAST via the `igblast_args` parameter.
+
+```r
+# Define IgBLAST arguments
+igblast_args <- list(
+  igdata = "igblast_db", # Path to the top-level IgBLAST data directory
+  organism = "human",
+  loci = "ig",
+  output_format = "airr" # Recommended for easy parsing
+)
+
+# Run the integrated pipeline
+run_decontamination_pipeline(
+  vdj_dir = vdj_output_dir,
+  fastq_dir = raw_fastq_dir,
+  output_dir = output_dir,
+  run_igblast = TRUE,
+  igblast_args = igblast_args
+)
+```
+
+This will first run the decontamination and then execute `runIgBlast` on each of the cleaned FASTQ files. The resulting IgBLAST output files (in AIRR format in this example) will be saved in the same directory as the cleaned FASTQs.
