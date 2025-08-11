@@ -15,6 +15,10 @@
 #'  cleaned FASTQ files. Default is \code{FALSE}.
 #' @param igblast_args A list of arguments to pass to the \code{runIgBlast}
 #'   function. See \code{?runIgBlast} for details.
+#' @param run_pairing A boolean indicating whether to run the chain pairing
+#'  algorithm. Default is \code{FALSE}.
+#' @param pairing_args A list of arguments to pass to the \code{pair_chains}
+#'   function. See \code{?pair_chains} for details.
 #'
 #' @return Invisibly returns \code{TRUE} if the pipeline completes successfully.
 #' @export
@@ -29,7 +33,8 @@
 #' # )
 #' }
 run_decontamination_pipeline <- function(vdj_dir, fastq_dir, output_dir, contamination_threshold = 0.8,
-                                       run_igblast = FALSE, igblast_args = list()) {
+                                       run_igblast = FALSE, igblast_args = list(),
+                                       run_pairing = FALSE, pairing_args = list()) {
 
   # --- 1. Input Validation ---
   if (!dir.exists(vdj_dir)) stop("VDJ directory not found: ", vdj_dir)
@@ -94,6 +99,41 @@ run_decontamination_pipeline <- function(vdj_dir, fastq_dir, output_dir, contami
       }
     }
     message("\nIgBLAST processing complete.")
+  }
+
+  # --- 7. Optionally Run Chain Pairing ---
+  if (run_pairing) {
+    if (!run_igblast) {
+      stop("Chain pairing requires IgBLAST to be run first. Please set `run_igblast = TRUE`.")
+    }
+    if (igblast_args$output_format != "airr") {
+        stop("Chain pairing requires IgBLAST output to be in AIRR format. Please set `output_format = 'airr'` in `igblast_args`.")
+    }
+
+    message("\nStep 7: Pairing chains...")
+
+    # Find the IgBLAST output files
+    igblast_files <- list.files(cleaned_fastq_dir,
+                                pattern = "_igblast.tsv$", # Assumes AIRR format with .tsv extension
+                                recursive = TRUE, full.names = TRUE)
+
+    if (length(igblast_files) == 0) {
+      warning("No IgBLAST output files found to run pairing on.")
+    } else {
+      all_paired_chains <- list()
+      for (igblast_file in igblast_files) {
+        message("  -> Pairing chains for: ", basename(igblast_file))
+        pairing_args_final <- c(list(igblast_file = igblast_file), pairing_args)
+        paired_chains <- do.call(pair_chains, pairing_args_final)
+        all_paired_chains[[basename(igblast_file)]] <- paired_chains
+      }
+
+      # Combine and save the results
+      final_paired_table <- rbindlist(all_paired_chains, idcol = "sample")
+      output_file <- file.path(output_dir, "paired_chains.tsv")
+      fwrite(final_paired_table, file = output_file, sep = "\t")
+      message("  ...paired chain results written to: ", output_file)
+    }
   }
 
   message("\nPipeline complete!")
