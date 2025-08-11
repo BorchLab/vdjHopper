@@ -87,3 +87,12 @@ run_decontamination_pipeline(
 ```
 
 This will first run the decontamination and then execute `runIgBlast` on each of the cleaned FASTQ files. The resulting IgBLAST output files (in AIRR format in this example) will be saved in the same directory as the cleaned FASTQs.
+
+## Bug Reports/New Features
+
+#### If you run into any issues or bugs please submit a [GitHub issue](https://github.com/BorchLab/vdjHopper/issues) with details of the issue.
+If possible please include a [reproducible example](https://reprex.tidyverse.org/). 
+
+#### Any requests for new features or enhancements can also be submitted as [GitHub issues](https://github.com/BorchLab/vdjHopper/issues).
+
+#### [Pull Requests](https://github.com/BorchLab/vdjHopper/pulls) are welcome for bug fixes, new features, or enhancements.
