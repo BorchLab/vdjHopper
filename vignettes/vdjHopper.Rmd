@@ -1,8 +1,8 @@
 ---
-title: "Using vdjdecontamR to Remove Barcode Contamination"
+title: "Using vdjHopper to Clean and Process V(D)J Sequences"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Using vdjdecontamR to Remove Barcode Contamination}
+  %\VignetteIndexEntry{Using vdjHopper to Clean and Process V(D)J Sequences}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -12,7 +12,7 @@ knitr::opts_chunk$set(
   collapse = TRUE,
   comment = "#>"
 )
-library(vdjdecontamR)
+library(vdjHopper)
 library(data.table)
 ```
 
