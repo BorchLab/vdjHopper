@@ -20,98 +20,208 @@ library(data.table)
 
 In single-cell sequencing experiments, particularly with the 10x Genomics platform, a phenomenon known as "barcode hopping" or "index switching" can occur. This results in reads from one cell being incorrectly assigned the cell barcode of another. In VDJ sequencing, where we are analyzing T-cell receptor (TCR) or B-cell receptor (BCR) sequences, this can lead to the incorrect assignment of a VDJ sequence to a cell, confounding downstream analyses.
 
-The `vdjdecontamR` package provides a workflow to identify and remove these contaminating reads, ensuring higher data quality. This vignette walks through the process step by step.
+The `vdjHopper` package provides a workflow to identify and remove these contaminating reads, ensuring higher data quality. It also includes functions to streamline the use of IgBLAST for V(D)J annotation and to perform chain pairing. This vignette walks through the major workflows.
 
-## The Workflow
+## Workflow 1: Decontamination
 
-The decontamination process consists of several steps, which can be run individually or all at once with a wrapper function. Here, we will demonstrate the workflow using simulated data.
+The core decontamination workflow identifies and removes reads that are likely the result of barcode hopping between multiplexed samples.
 
-### Step 1: Extracting Cell Barcodes and UMIs
+### Mock Data Setup
 
-The first step is to read the `all_contig.bam` files produced by Cell Ranger to extract the read identifiers, cell barcodes, and UMIs. The `extract_cell_umis()` function would be used for this on real data.
+To demonstrate the file-based functions, we first need to create a mock 10x VDJ directory structure with some dummy FASTQ files.
 
-For this vignette, let's create a sample dataset. Imagine we have two samples, "SampleA" and "SampleB".
+```{r create-mock-files, eval=TRUE}
+# Create a temporary directory for our mock data
+temp_dir <- tempfile(pattern = "vdjHopper_vignette_")
+dir.create(temp_dir)
 
-```{r create-mock-data}
+# Define our mock data structure
+mock_vdj_dir <- file.path(temp_dir, "vdj_data")
+mock_fastq_dir <- file.path(temp_dir, "fastq_data")
+mock_output_dir <- file.path(temp_dir, "output_data")
+dir.create(mock_vdj_dir)
+dir.create(mock_fastq_dir)
+dir.create(mock_output_dir)
+
+# Create dummy directories and files for two samples
+samples <- c("SampleA", "SampleB")
+for (sample_name in samples) {
+  dir.create(file.path(mock_vdj_dir, sample_name, "outs"), recursive = TRUE)
+  dir.create(file.path(mock_fastq_dir, sample_name), recursive = TRUE)
+
+  # Create a dummy BAM file (just a placeholder)
+  file.create(file.path(mock_vdj_dir, sample_name, "outs", "all_contig.bam"))
+
+  # Create dummy FASTQ files
+  # In a real scenario, these would contain DNA sequences.
+  # Here, we just create small, empty gzipped files.
+  fq_path1 <- file.path(mock_fastq_dir, sample_name, "SampleA_S1_L001_R1_001.fastq.gz")
+  fq_path2 <- file.path(mock_fastq_dir, sample_name, "SampleA_S1_L001_R2_001.fastq.gz")
+  gz1 <- gzfile(fq_path1, "w")
+  writeLines(c("@read1", "ACGT", "+", "####"), gz1)
+  close(gz1)
+  gz2 <- gzfile(fq_path2, "w")
+  writeLines(c("@read1", "TGCA", "+", "####"), gz2)
+  close(gz2)
+}
+
 # Mock data representing output from extract_cell_umis()
+# In a real run, you would generate this with:
+# cell_umi_data <- extract_cell_umis(mock_vdj_dir)
+# For this vignette, we create it manually to control the example.
 mock_cell_umi_data <- data.table(
-  read_id = paste0("read", 1:15),
-  cell_barcode = c(rep("AAACCTGAGT", 10), rep("AAACCTGCCA", 5)),
+  read_id = c(paste0("readA", 1:10), paste0("readB", 1:7)),
+  cell_barcode = c(rep("AAACCTGAGT", 10), rep("AAACCTGCCA", 7)),
   umi_seq = c(
     rep("CCT", 5),      # Real UMI in SampleA
     rep("GGT", 3),      # Contaminant UMI from SampleB
     rep("TTA", 2),      # Unique UMI in SampleA
     rep("GGT", 4),      # Real UMI in SampleB
-    "AAA"               # Unique UMI in SampleB
+    rep("AAA", 3)       # Unique UMI in SampleB
   ),
-  sample = c(rep("SampleA", 10), rep("SampleB", 5))
+  sample = c(rep("SampleA", 10), rep("SampleB", 7))
 )
-
-# Let's create a cell_umi identifier for clarity
-mock_cell_umi_data[, cell_umi := paste(cell_barcode, umi_seq, sep = "_")]
-
-print(mock_cell_umi_data)
 ```
-In this mock data, the cell-UMI `AAACCTGCCA_GGT` is present in both SampleA (3 reads) and SampleB (4 reads). This is a potential case of contamination.
 
-### Step 2: Identifying Potential Contaminants
+### Step 1: Identify Potential Contaminants
 
-The `identify_contaminants()` function scans this data to find cellUMIs present in more than one sample.
+The `identify_contaminants()` function scans data extracted from BAM files to find "cellUMIs" (unique combinations of cell barcode and UMI) that are present in more than one sample.
 
 ```{r identify-contaminants}
-# On real data: contaminated_data <- identify_contaminants(cell_umi_data)
-# Using our mock data:
 contaminated_data <- identify_contaminants(mock_cell_umi_data)
-
 print(contaminated_data)
 ```
-The output shows that one cellUMI was found in 2 samples, and it gives the counts for each.
+The output shows that one cellUMI was found in 2 samples, with 3 reads in SampleA and 4 in SampleB.
 
-### Step 3: Resolving Contamination
+### Step 2: Resolve Contamination
 
-Now we apply the "Cambridge Method" using `resolve_contaminants()` to decide which reads to remove. We use a threshold (default 0.8) to determine if a cellUMI is "real" in one sample or contamination in all.
-
-The swap fraction for `AAACCTGCCA_GGT` is `max(3, 4) / (3 + 4) = 4 / 7 = 0.57`.
-Since `0.57 < 0.8`, the cellUMI will be removed from *both* samples.
+`resolve_contaminants()` applies a threshold to decide if a cellUMI is "real" in one sample or contamination in all. The swap fraction for the contaminated UMI is `max(3, 4) / (3 + 4) = 0.57`. Since this is less than the default threshold of 0.8, the cellUMI will be marked for removal from *both* samples.
 
 ```{r resolve-contaminants}
-# On real data: resolved <- resolve_contaminants(contaminated_data)
-# Using our mock data:
 resolved <- resolve_contaminants(contaminated_data, contamination_threshold = 0.8)
-
 print(resolved)
 ```
-The output is a table telling us to remove `AAACCTGCCA_GGT` from both `SampleA` and `SampleB`.
 
-### Step 4: Getting Specific Read IDs
+### Step 3: Get Specific Read IDs
 
-The `get_reads_to_remove()` function takes this decision and finds the specific read IDs that correspond to the cellUMIs to be removed.
+`get_reads_to_remove()` finds the specific read IDs that correspond to the cellUMIs marked for removal.
 
 ```{r get-reads-to-remove}
-# On real data: reads_to_remove <- get_reads_to_remove(resolved, cell_umi_data)
-# Using our mock data:
 reads_to_remove <- get_reads_to_remove(resolved, mock_cell_umi_data)
-
 print(reads_to_remove)
 ```
-This gives us the final list of 7 reads that need to be filtered out from the FASTQ files for SampleA and SampleB.
+This gives us the final list of 7 reads that need to be filtered out.
 
-### Step 5: Filtering FASTQ Files
+### Step 4: Filter FASTQ Files
 
-The final step, `filter_fastqs()`, would take this list and the path to the raw FASTQ files and write new, cleaned FASTQ files. As this function interacts with the file system, we won't run it in the vignette.
+Finally, `filter_fastqs()` takes this list and writes new, cleaned FASTQ files.
 
-### The All-in-One Wrapper
+```{r filter-fastqs, eval=TRUE}
+# We'll create a dummy FASTQ file with the reads to be removed
+# to demonstrate the filtering.
+sample_a_fastq_path <- file.path(mock_fastq_dir, "SampleA", "SampleA_S1_L001_R1_001.fastq.gz")
+gz <- gzfile(sample_a_fastq_path, "w")
+# Write the 3 reads that should be removed
+writeLines(c(
+  "@readA6", "ACGT", "+", "####",
+  "@readA7", "ACGT", "+", "####",
+  "@readA8", "ACGT", "+", "####",
+  "@readA9", "ACGT", "+", "####" # A read to keep
+), gz)
+close(gz)
 
-For convenience, the `run_decontamination_pipeline()` function wraps all these steps into a single call.
+cleaned_fastq_dir <- file.path(mock_output_dir, "cleaned_fastqs")
+filter_fastqs(reads_to_remove, mock_fastq_dir, cleaned_fastq_dir)
 
-```r
-# Fictional paths for demonstration
-vdj_dir <- "/path/to/vdj"
-fastq_dir <- "/path/to/fastqs"
-output_dir <- "/path/to/output"
+# Verify that the new file is smaller (since reads were removed)
+original_size <- file.info(sample_a_fastq_path)$size
+filtered_file_path <- file.path(cleaned_fastq_dir, "SampleA", basename(sample_a_fastq_path))
+filtered_size <- file.info(filtered_file_path)$size
 
-# A single call to run the entire pipeline
-# run_decontamination_pipeline(vdj_dir, fastq_dir, output_dir)
+cat(paste("Original file size:", original_size, "\nFiltered file size:", filtered_size))
 ```
 
-This makes it easy to apply the entire decontamination workflow to your 10x VDJ data.
+### All-in-One Wrapper
+
+For convenience, the `run_decontamination_pipeline()` function wraps all these steps.
+
+## Workflow 2: Using IgBLAST
+
+`vdjHopper` provides a suite of functions to download IgBLAST databases, download germlines from IMGT, build a local database, and run the IgBLAST aligner.
+
+**Note:** These functions require the `igblastn` and `makeblastdb` command-line tools to be installed and in your system's PATH.
+
+### Step 1 & 2: Download Databases
+
+`downloadIgBlastDb()` and `downloadIMGT()` fetch the necessary files from NCBI and IMGT.
+
+```r
+# Create directories for the databases
+igblast_db_dir <- file.path(temp_dir, "igblast_db")
+imgt_dir <- file.path(temp_dir, "imgt_germlines")
+
+# downloadIgBlastDb(outdir = igblast_db_dir)
+# downloadIMGT(outdir = imgt_dir, species = "human")
+```
+*(These download functions are not run in the vignette to avoid network dependencies, but this is how you would use them.)*
+
+### Step 3: Create Local IgBLAST Database
+
+`createIgBlastDb()` processes the downloaded IMGT files into a format that IgBLAST can use.
+
+```r
+# createIgBlastDb(imgt_dir = imgt_dir, outdir = igblast_db_dir, species = "human")
+```
+
+### Step 4: Run IgBLAST
+
+`runIgBlast()` is a wrapper around the `igblastn` command to align sequences against the germline databases.
+
+```r
+# Create a dummy fasta file to align
+fasta_content <- c(">my_seq1", "CAGT", ">my_seq2", "GACA")
+fasta_file <- file.path(temp_dir, "my_seqs.fasta")
+writeLines(fasta_content, fasta_file)
+
+# runIgBlast(
+#   query_file = fasta_file,
+#   igdata = igblast_db_dir,
+#   organism = "human",
+#   loci = "ig"
+# )
+```
+
+## Workflow 3: Chain Pairing
+
+After running IgBLAST with the AIRR output format (`-outfmt 19`), the `pair_chains()` function can be used to determine the most likely chain pairs for each cell.
+
+### Mock Data Setup
+
+Let's create a mock IgBLAST output file in AIRR format.
+
+```{r mock-igblast-output}
+mock_airr_file <- file.path(temp_dir, "mock_igblast.tsv")
+airr_data <- data.table(
+  sequence_id = paste0("seq", 1:5),
+  cell_barcode = c("cell1", "cell1", "cell2", "cell2", "cell3"),
+  locus = c("TRA", "TRB", "TRA", "TRB", "TRA"),
+  v_call = c("TRAV1", "TRBV1", "TRAV1", "TRBV2", "TRAV2"),
+  cdr3_aa = c("alpha1", "beta1", "alpha1", "beta2", "alpha2")
+)
+fwrite(airr_data, mock_airr_file, sep = "\t")
+```
+
+### Run Pairing
+
+The `pair_chains` function uses an EM algorithm to find the best pairs.
+
+```{r pair-chains}
+paired <- pair_chains(mock_airr_file, chain_type = "TCR")
+print(paired)
+```
+The output shows the paired chains for each cell. Cell 3 had only an alpha chain, and its beta chain was imputed based on the frequencies observed in other cells.
+
+```{r cleanup, include=FALSE}
+# Clean up the temporary directory
+unlink(temp_dir, recursive = TRUE)
+```
