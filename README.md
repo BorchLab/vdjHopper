@@ -4,6 +4,8 @@ The goal of vdjHopper is to provide a tool to identify and remove contaminating 
 
 This package is an R-based implementation of the pipeline originally developed by the Wilson Lab at UCSF, available here: [SingleCellVDJdecontamination](https://github.com/UCSF-Wilson-Lab/SingleCellVDJdecontamination).
 
+<img align="right" src="https://github.com/ncborcherding/vdjHopper/blob/main/www/vdjhopper_hex.png" width="305" height="352">
+
 ## Installation
 
 You will be able to install the development version of vdjHopper from [GitHub](https://github.com) with:
