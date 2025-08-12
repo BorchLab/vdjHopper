@@ -1,13 +1,3 @@
-This R script does the following:
-  
-  Defines the get_sample_with_highest_swap_fraction function which processes contamination data and identifies samples to keep based on a contamination threshold.
-Defines the get_all_read_IDs_using_cellUMIs function which extracts read IDs for contaminated cell-UMIs.
-Uses optparse to handle command-line arguments.
-Prepares the results directory and validates its existence.
-Reads the contamination results and applies the Cambridge analysis to identify samples to keep.
-Extracts read IDs for contaminated cell-UMIs and writes the results to output files.
-
-
 library(optparse)
 library(dplyr)
 library(purrr)
