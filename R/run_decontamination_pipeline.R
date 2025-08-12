@@ -19,6 +19,9 @@
 #'  algorithm. Default is \code{FALSE}.
 #' @param pairing_args A list of arguments to pass to the \code{pair_chains}
 #'   function. See \code{?pair_chains} for details.
+#' @param export_10x A boolean indicating whether to export a consolidated
+#'   CSV file in a 10x-like format. Requires \code{run_pairing} to be
+#'   \code{TRUE}. Default is \code{FALSE}.
 #'
 #' @return Invisibly returns \code{TRUE} if the pipeline completes successfully.
 #' @export
@@ -34,7 +37,8 @@
 #' }
 run_decontamination_pipeline <- function(vdj_dir, fastq_dir, output_dir, contamination_threshold = 0.8,
                                        run_igblast = FALSE, igblast_args = list(),
-                                       run_pairing = FALSE, pairing_args = list()) {
+                                       run_pairing = FALSE, pairing_args = list(),
+                                       export_10x = FALSE) {
 
   # --- 1. Input Validation ---
   if (!dir.exists(vdj_dir)) stop("VDJ directory not found: ", vdj_dir)
@@ -133,6 +137,47 @@ run_decontamination_pipeline <- function(vdj_dir, fastq_dir, output_dir, contami
       output_file <- file.path(output_dir, "paired_chains.tsv")
       fwrite(final_paired_table, file = output_file, sep = "\t")
       message("  ...paired chain results written to: ", output_file)
+    }
+  }
+
+  # --- 8. Optionally export to 10x format ---
+  if (export_10x) {
+    message("\nStep 8: Exporting to 10x format...")
+    if (!run_pairing) {
+      stop("`export_10x` requires chain pairing to be run first. Please set `run_pairing = TRUE`.")
+    }
+
+    paired_chains_file <- file.path(output_dir, "paired_chains.tsv")
+    if (!file.exists(paired_chains_file)) {
+      stop("Could not find paired chains file for export: ", paired_chains_file)
+    }
+
+    # Re-discover the IgBLAST files, as they are scoped inside the run_pairing block
+    igblast_files <- list.files(cleaned_fastq_dir,
+                                pattern = "_igblast.tsv$",
+                                recursive = TRUE, full.names = TRUE)
+
+    if (length(igblast_files) == 0) {
+      warning("No IgBLAST output files found to export.")
+    } else {
+      # The export function needs all AIRR data at once to merge with clonotypes
+      # So we combine all AIRR files into a temporary file to pass to it.
+      message("  -> Combining AIRR data from all samples...")
+      all_airr_data <- lapply(igblast_files, data.table::fread, na.strings = "")
+      combined_airr_data <- data.table::rbindlist(all_airr_data, use.names = TRUE, fill = TRUE)
+
+      temp_airr_file <- tempfile(fileext = ".tsv")
+      data.table::fwrite(combined_airr_data, temp_airr_file, sep = "\t")
+      on.exit(unlink(temp_airr_file), add = TRUE) # Ensure temp file is deleted
+
+      output_10x_file <- file.path(output_dir, "consolidated_vdj.csv")
+
+      message("  -> Calling export_to_10x_format...")
+      export_to_10x_format(
+        airr_file = temp_airr_file,
+        paired_chains_file = paired_chains_file,
+        output_file = output_10x_file
+      )
     }
   }
 
