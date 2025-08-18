@@ -11,12 +11,16 @@ Imports:
     Rsamtools,
     ShortRead,
     data.table,
-    dplyr
+    dplyr,
+    optparse,
+    ggplot2,
+    tidyr
 Suggests:
     testthat,
     roxygen2,
     knitr,
-    rmarkdown
+    rmarkdown,
+    Biostrings
 VignetteBuilder: knitr
 RoxygenNote: 7.3.2
 Language: en-US
