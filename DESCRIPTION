@@ -4,7 +4,7 @@ Version: 0.99.0
 Authors@R: c(
     person(given = "Nick", family = "Borcherding", role = c("aut", "cre"), email = "ncborch@gmail.com"))
 Description: Provides a comprehensive suite of tools for cleaning and processing single-cell V(D)J sequencing data. The core functionality is the identification and removal of contaminating reads that arise from barcode hopping during library preparation. The package also provides an integrated workflow to run IgBLAST for V(D)J gene assignment on the decontaminated sequences. Finally, vdjHopper includes a novel Expectation-Maximization algorithm to perform TCR/BCR chain pairing, allowing for the imputation of missing chains and the identification of high-quality, dual-chain receptor pairs from the cleaned data.
-License: MIT
+License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true
 Imports:
@@ -18,7 +18,7 @@ Suggests:
     knitr,
     rmarkdown
 VignetteBuilder: knitr
-RoxygenNote: 7.1.2
+RoxygenNote: 7.3.2
 Language: en-US
 URL: https://github.com/BorchLab/vdjHopper/
 BugReports: https://github.com/BorchLab/vdjHopper/issues
