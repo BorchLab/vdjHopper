@@ -2,6 +2,7 @@
 
 export(createIgBlastDb)
 export(downloadIMGT)
+export(export_to_10x_format)
 export(downloadIgBlastDb)
 export(extract_cell_umis)
 export(filter_fastqs)
