@@ -1,16 +1,3 @@
-# IgBLAST R Functions
-#
-# This script provides a set of R functions to download and manage
-# reference databases for IgBLAST, and to run IgBLAST for V(D)J sequence
-# annotation.
-#
-# Author: Jules
-#
-# Dependencies:
-#   - R packages: rvest, httr
-#   - External tools: NCBI BLAST+ (for makeblastdb and igblastn/igblastp)
-#
-
 # Helper function to check for command line executable
 .checkExec <- function(exec) {
     if (Sys.which(exec) == "") {
