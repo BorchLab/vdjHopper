@@ -6,7 +6,7 @@
 }
 
 # Helper function to clean IMGT FASTA headers
-# Takes the second field of the |-delimited header, like clean_imgtdb.py
+# It will remove the accession number and the species
 .cleanFastaHeaders <- function(infile, outfile) {
     lines <- readLines(infile)
     header_indices <- which(startsWith(lines, ">"))
@@ -14,11 +14,7 @@
         header <- lines[i]
         header_content <- substring(header, 2)
         parts <- strsplit(header_content, "|", fixed = TRUE)[[1]]
-        if (length(parts) >= 2) {
-            lines[i] <- paste0(">", parts[2])
-        } else {
-            warning(paste("Could not parse header, leaving as is:", header))
-        }
+        lines[i] <- paste0(">", parts[2])
     }
     writeLines(lines, outfile)
 }
@@ -110,20 +106,16 @@ downloadIgBlastDb <- function(outdir = ".", download_all = FALSE) {
     message("IgBLAST database download complete.")
 }
 
-#' @title Download germlines from the IMGT website
-#' @description Downloads germline sequences from the IMGT website for specified species.
-#' This function replicates the functionality of `download-imgt.sh`.
+#' @title Download germlines from IMGT
+#' @description Downloads germline sequences from the IMGT website for specified species using
+#' the `immReferent` package.
 #'
 #' @param outdir The output directory for downloaded files. Defaults to the
 #'   current directory.
 #' @param species A character vector of species to download. Supported species are
 #'   "human", "mouse", "rat", "rabbit", "rhesus_monkey".
 #'
-#' @details
-#' This function queries the IMGT/GENE-DB and parses the results to extract
-#' FASTA sequences. It requires the `rvest` and `httr` packages. It organizes the
-#' downloaded files into a directory structure by species. It also creates an
-#' `IMGT.yaml` file with metadata about the download.
+#' @details This function requires the `immReferent` package.
 #'
 #' @examples
 #' \dontrun{
@@ -131,112 +123,10 @@ downloadIgBlastDb <- function(outdir = ".", download_all = FALSE) {
 #' }
 #' @export
 downloadIMGT <- function(outdir = ".", species = c("human", "mouse", "rat", "rabbit", "rhesus_monkey")) {
-    if (!requireNamespace("rvest", quietly = TRUE) || !requireNamespace("httr", quietly = TRUE)) {
-        stop("The 'rvest' and 'httr' packages are required. Please install them.")
+    if (!requireNamespace("immReferent", quietly = TRUE)) {
+        stop("The 'immReferent' package is required. Please install it.")
     }
-
-    species_map <- list(
-        human = "Homo+sapiens", mouse = "Mus", rat = "Rattus+norvegicus",
-        rabbit = "Oryctolagus+cuniculus", "rhesus_monkey" = "Macaca+mulatta"
-    )
-    species_replace_map <- list(
-        human = "Homo sapiens", mouse = "Mus musculus", rat = "Rattus norvegicus",
-        rabbit = "Oryctolagus cuniculus", "rhesus_monkey" = "Macaca mulatta"
-    )
-
-    fetch_imgt <- function(url, file_name, species_key) {
-        tryCatch({
-            resp <- httr::RETRY("GET", url, times = 3, pause_base = 5, pause_cap = 60)
-            if (httr::status_code(resp) >= 400) {
-                warning("Failed to download ", url, " with status ", httr::status_code(resp))
-                return()
-            }
-            fasta_text <- httr::content(resp, "text", encoding="UTF-8") %>%
-                rvest::read_html() %>%
-                rvest::html_nodes("pre")
-
-            if (length(fasta_text) < 2) {
-                warning("Could not find FASTA content in ", url); return()
-            }
-            fasta_text <- fasta_text[[2]] %>% rvest::html_text()
-
-            if (nchar(fasta_text) > 0) {
-                clean_species_name <- gsub(" ", "_", species_replace_map[[species_key]])
-                fasta_text <- gsub(species_replace_map[[species_key]], clean_species_name, fasta_text)
-                writeLines(fasta_text, file_name)
-            } else {
-                warning("Empty FASTA content from ", url)
-            }
-        }, error = function(e) {
-            warning("Error downloading or processing ", url, ": ", e$message)
-        })
-    }
-
-    for (sp in species) {
-        if (!sp %in% names(species_map)) {
-            warning("Species '", sp, "' is not supported. Skipping."); next
-        }
-        message("Downloading ", sp, " repertoires into ", outdir)
-        species_query <- species_map[[sp]]
-
-        # Create directories
-        dir.create(file.path(outdir, sp, "vdj"), recursive = TRUE)
-        dir.create(file.path(outdir, sp, "vdj_aa"), recursive = TRUE)
-        dir.create(file.path(outdir, sp, "leader_vexon"), recursive = TRUE)
-        dir.create(file.path(outdir, sp, "leader"), recursive = TRUE)
-        dir.create(file.path(outdir, sp, "constant"), recursive = TRUE)
-
-        # VDJ Ig/TCR (Nucleotide)
-        message("|-- VDJ regions")
-        for (chain in c("IGHV", "IGHD", "IGHJ", "IGKV", "IGKJ", "IGLV", "IGLJ",
-                       "TRAV", "TRAJ", "TRBV", "TRBD", "TRBJ", "TRDV", "TRDD", "TRDJ", "TRGV", "TRGJ")) {
-            url <- paste0("https://www.imgt.org/genedb/GENElect?query=7.1+", chain, "&species=", species_query)
-            fname <- file.path(outdir, sp, "vdj", paste0("imgt_", sp, "_", chain, ".fasta"))
-            fetch_imgt(url, fname, sp)
-        }
-
-        # V Ig/TCR (Amino Acid)
-        message("|-- V region amino acids")
-        for (chain in c("IGHV", "IGKV", "IGLV", "TRAV", "TRBV", "TRDV", "TRGV")) {
-            url <- paste0("https://www.imgt.org/genedb/GENElect?query=7.3+", chain, "&species=", species_query)
-            fname <- file.path(outdir, sp, "vdj_aa", paste0("imgt_aa_", sp, "_", chain, ".fasta"))
-            fetch_imgt(url, fname, sp)
-        }
-
-        # Leader + V-exon Ig/TCR
-        message("|-- Spliced leader and V-exon regions")
-        for (chain in c("IGHV", "IGKV", "IGLV", "TRAV", "TRBV", "TRDV", "TRGV")) {
-            url <- paste0("https://www.imgt.org/genedb/GENElect?query=8.1+", chain, "&species=", species_query, "&IMGTlabel=L-PART1+V-EXON")
-            fname <- file.path(outdir, sp, "leader_vexon", paste0("imgt_lv_", sp, "_", chain, ".fasta"))
-            fetch_imgt(url, fname, sp)
-        }
-
-        # Leader Ig/TCR
-        message("|-- Spliced leader regions")
-        for (chain in c("IGH", "IGK", "IGL", "TRA", "TRB", "TRG", "TRD")) {
-            url <- paste0("https://www.imgt.org/genedb/GENElect?query=8.1+", chain, "V&species=", species_query, "&IMGTlabel=L-PART1+L-PART2")
-            fname <- file.path(outdir, sp, "leader", paste0("imgt_", sp, "_", chain, "L.fasta"))
-            fetch_imgt(url, fname, sp)
-        }
-
-        # Constant Ig/TCR
-        message("|-- Spliced constant regions")
-        for (chain in c("IGHC", "IGKC", "IGLC", "TRAC", "TRBC", "TRGC", "TRDC")) {
-            is_ig_c <- chain %in% c("IGHC", "IGKC", "IGLC")
-            query <- if (is_ig_c && chain == "IGHC") "14.1" else if (is_ig_c) "7.5" else "14.1"
-            url <- paste0("https://www.imgt.org/genedb/GENElect?query=", query, "+", chain, "&species=", species_query)
-            fname <- file.path(outdir, sp, "constant", paste0("imgt_", sp, "_", chain, ".fasta"))
-            fetch_imgt(url, fname, sp)
-        }
-    }
-
-    # Write YAML info file
-    info_file <- file.path(outdir, "IMGT.yaml")
-    yaml_content <- c("source:  https://www.imgt.org/genedb",
-                      paste("date:   ", format(Sys.time(), "%Y.%m.%d")), "species:")
-    for(sp in species) yaml_content <- c(yaml_content, paste0("    - ", sp, ":", species_map[[sp]]))
-    writeLines(yaml_content, info_file)
-    message("IMGT download complete.")
+    immReferent::get_imgt(species, outdir)
 }
 
 #' @title Create IgBLAST database from IMGT germlines

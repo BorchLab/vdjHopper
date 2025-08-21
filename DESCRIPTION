@@ -14,13 +14,16 @@ Imports:
     dplyr,
     optparse,
     ggplot2,
-    tidyr
+    tidyr,
+    immReferent
 Suggests:
     testthat,
     roxygen2,
     knitr,
     rmarkdown,
     Biostrings
+Remotes:
+    BorchLab/immReferent
 VignetteBuilder: knitr
 RoxygenNote: 7.3.2
 Language: en-US
