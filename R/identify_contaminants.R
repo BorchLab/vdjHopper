@@ -12,7 +12,7 @@
 #' @return A \code{data.table} where each row corresponds to a potentially
 #'   contaminated cellUMI. The table includes the cellUMI identifier, the number
 #'   of samples it was found in, and a string summarizing the read counts per
--#'   sample (e.g., "sampleA=10:sampleB=2").
+#'   sample (e.g., "sampleA=10:sampleB=2").
 #'
 #' @importFrom data.table as.data.table
 #' @export

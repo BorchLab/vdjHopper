@@ -7,6 +7,7 @@ AutoVivification <- function() {
 }
 
 # Accessor function to mimic __getitem__
+#' @exportS3Method "[" AutoVivification
 `[.AutoVivification` <- function(x, i) {
   if (!exists(i, envir = x, inherits = FALSE)) {
     x[[i]] <- AutoVivification()

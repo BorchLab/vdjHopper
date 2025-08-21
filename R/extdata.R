@@ -20,7 +20,9 @@
 #' (Cell Ranger v2.2.0). They are distributed under the 10x Genomics CC BY 4.0 license.
 #'
 #' @source \url{https://www.10xgenomics.com/datasets/nsclc-tumor-tcr-enrichment-from-amplified-c-dna-1-standard-2-2-0}
-#'
+#' @name vdjHopper-extdata
+#' @keywords internal
+#' 
 #' @examples
 #' # Path to the contig CSV
 #' contig_file <- system.file("extdata", "all_contig_annotations.csv.gz", package = "vdjHopper")
@@ -39,7 +41,7 @@
 #'   seqs <- Biostrings::readDNAStringSet(fastq_file)
 #'   seqs[1:3]
 #' }
-"extdata"
+NULL
 
 #' Load Example Data into a Temporary Directory
 #'

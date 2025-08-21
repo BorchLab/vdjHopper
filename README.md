@@ -1,5 +1,9 @@
 # vdjHopper
 
+<!-- badges: start -->
+[![R-CMD-check](https://github.com/ncborcherding/vdjHopper/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/ncborcherding/vdjHopper/actions/workflows/R-CMD-check.yaml)
+[![Codecov test coverage](https://codecov.io/gh/ncborcherding/vdjHopper/graph/badge.svg)](https://app.codecov.io/gh/ncborcherding/vdjHopper)
+<!-- badges: end -->
 
 ## Introduction
 
