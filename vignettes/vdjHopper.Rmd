@@ -65,7 +65,7 @@ We can create some plots to visualize the data. Let's look at the distribution o
 ```{r plots-before, eval=TRUE, fig.width=7, fig.height=5}
 # Plot 1: Histogram of UMI counts
 ggplot(before_data, aes(x = umis)) +
-  geom_histogram(binwidth = 1, fill = "royalblue", alpha = 0.7) +
+  geom_histogram(binwidth = 1, fill = "#56106E", alpha = 0.7) +
   ggtitle("Distribution of UMI Counts per Contig (Before Decontamination)") +
   xlab("UMI Count") +
   ylab("Frequency") +
@@ -74,7 +74,7 @@ ggplot(before_data, aes(x = umis)) +
 # Plot 2: Bar chart of chains per cell
 chains_per_cell <- before_data[, .N, by = barcode]
 ggplot(chains_per_cell, aes(x = as.factor(N))) +
-  geom_bar(fill = "firebrick", alpha = 0.7) +
+  geom_bar(fill = "#F98C0A", alpha = 0.7) +
   ggtitle("Number of Chains per Cell (Before Decontamination)") +
   xlab("Number of Chains") +
   ylab("Number of Cells") +
