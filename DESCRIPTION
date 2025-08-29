@@ -8,20 +8,22 @@ License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true
 Imports:
-    Rsamtools,
-    ShortRead,
     data.table,
     dplyr,
-    optparse,
     ggplot2,
-    tidyr,
-    immReferent
+    immReferent,
+    optparse,
+    Rsamtools,
+    ShortRead,
+    tidyr
 Suggests:
-    testthat,
-    roxygen2,
+    BiocStyle,
+    Biostrings
     knitr,
     rmarkdown,
-    Biostrings
+    roxygen2,
+    spelling,
+    testthat
 Remotes:
     BorchLab/immReferent
 VignetteBuilder: knitr

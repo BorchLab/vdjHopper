@@ -35,10 +35,15 @@
 #' #   output_dir = "/path/to/decontam_output"
 #' # )
 #' }
-run_decontamination_pipeline <- function(vdj_dir, fastq_dir, output_dir, contamination_threshold = 0.8,
-                                       run_igblast = FALSE, igblast_args = list(),
-                                       run_pairing = FALSE, pairing_args = list(),
-                                       export_10x = FALSE) {
+run_decontamination_pipeline <- function(vdj_dir, 
+                                         fastq_dir, 
+                                         output_dir, 
+                                         contamination_threshold = 0.8,
+                                         run_igblast = FALSE, 
+                                         igblast_args = list(),
+                                         run_pairing = FALSE, 
+                                         pairing_args = list(),
+                                         export_10x = FALSE) {
 
   # --- 1. Input Validation ---
   if (!dir.exists(vdj_dir)) stop("VDJ directory not found: ", vdj_dir)

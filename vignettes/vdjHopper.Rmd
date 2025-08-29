@@ -7,21 +7,26 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, setup, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>"
-)
-library(vdjHopper)
-library(data.table)
-library(ggplot2)
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(error=FALSE, 
+                      message=FALSE, 
+                      warning=FALSE, 
+                      tidy = FALSE)
+library(BiocStyle)
 ```
+
 
 ## Introduction
 
 In single-cell sequencing experiments, particularly with the 10x Genomics platform, a phenomenon known as "barcode hopping" or "index switching" can occur. This results in reads from one cell being incorrectly assigned the cell barcode of another. In VDJ sequencing, where we are analyzing T-cell receptor (TCR) or B-cell receptor (BCR) sequences, this can lead to the incorrect assignment of a VDJ sequence to a cell, confounding downstream analyses.
 
 The `vdjHopper` package provides a workflow to identify and remove these contaminating reads, ensuring higher data quality. It also includes functions to streamline the use of IgBLAST for V(D)J annotation and to perform chain pairing. This vignette walks through the major workflows.
+
+```{r}
+library(vdjHopper)
+library(data.table)
+library(ggplot2)
+```
 
 ## Example Data Setup
 
