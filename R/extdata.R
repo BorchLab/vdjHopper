@@ -13,6 +13,10 @@
 #'
 #'   \item{all_contig.fastq.gz}{Subset of raw reads in FASTQ format,
 #'   provided for demonstration only.}
+#'   
+#'   \item{all_contig_sampled.bam}{Aligned contig data in BAM format, provided for
+#'   demonstration.}
+#' }
 #' }
 #'
 #' @details
@@ -41,7 +45,13 @@
 #'   seqs <- Biostrings::readDNAStringSet(fastq_file)
 #'   seqs[1:3]
 #' }
+#' 
+#' #' bam_file_path <- system.file("extdata", "all_contig_sampled.bam", package = "vdjHopper")
+#' if (requireNamespace("Rsamtools", quietly = TRUE)) {
+#'   bf <- Rsamtools::BamFile(bam_file_path)
+#' }
 NULL
+
 
 #' Load Example Data into a Temporary Directory
 #'
@@ -68,29 +78,31 @@ load_extdata <- function(temp_dir = NULL) {
     temp_dir <- tempfile(pattern = "vdjHopper_example_")
   }
   dir.create(temp_dir, showWarnings = FALSE)
-
+  
   # Define paths for the directory structure
   vdj_dir <- file.path(temp_dir, "vdj_data")
   fastq_dir <- file.path(temp_dir, "fastq_data")
   sample_dir_vdj <- file.path(vdj_dir, "sample1", "outs")
   sample_dir_fastq <- file.path(fastq_dir, "sample1")
-
+  
   # Create the directories
   dir.create(sample_dir_vdj, recursive = TRUE)
   dir.create(sample_dir_fastq, recursive = TRUE)
-
+  
   # Get paths to the package's example data files
   extdata_files <- list(
     annotations = system.file("extdata", "all_contig_annotations.csv.gz", package = "vdjHopper"),
     fasta = system.file("extdata", "all_contig.fasta.gz", package = "vdjHopper"),
-    fastq = system.file("extdata", "all_contig.fastq.gz", package = "vdjHopper")
+    fastq = system.file("extdata", "all_contig.fastq.gz", package = "vdjHopper"),
+    bam = system.file("extdata", "all_contig_sampled.bam", package = "vdjHopper")
   )
-
+  
   # Copy files to the temporary locations
   file.copy(extdata_files$annotations, file.path(sample_dir_vdj, "all_contig_annotations.csv.gz"))
   file.copy(extdata_files$fasta, file.path(sample_dir_vdj, "all_contig.fasta.gz"))
   file.copy(extdata_files$fastq, file.path(sample_dir_fastq, "all_contig.fastq.gz"))
-
+  file.copy(extdata_files$bam, file.path(sample_dir_vdj, "all_contig_sampled.bam"))
+  
   # Return the top-level paths
   return(list(
     vdj_dir = vdj_dir,
