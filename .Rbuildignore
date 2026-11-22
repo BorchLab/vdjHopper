@@ -1,2 +1,7 @@
 ^LICENSE\.md$
 ^\.github$
+^www$
+^README\.Rmd$
+^codecov\.yml$
+^.*\.Rproj$
+^\.Rproj\.user$
