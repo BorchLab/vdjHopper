@@ -1,11 +1,13 @@
+<p align="right">
+  <img src="man/figures/logo.png" height="139" alt="vdjHopper hex sticker" />
+</p>
+
 # vdjHopper
 
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/BorchLab/vdjHopper/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/BorchLab/vdjHopper/actions/workflows/R-CMD-check.yaml)
 [![Codecov test coverage](https://codecov.io/gh/BorchLab/vdjHopper/graph/badge.svg)](https://app.codecov.io/gh/BorchLab/vdjHopper)
 <!-- badges: end -->
-
-<img align="right" src="https://github.com/BorchLab/vdjHopper/blob/main/www/vdjhopper_hex.png" width="305" height="352">
 
 ## Barcode-hopping decontamination for single-cell V(D)J data
 
