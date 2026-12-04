@@ -25,6 +25,9 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # pak still maps R 4.6 to Bioconductor 3.23, whose scRepertoire imports
+      # the CRAN-archived evmix. Pin the current Bioconductor release.
+      R_BIOC_VERSION: "3.24"
 
     steps:
       - uses: actions/checkout@v4
@@ -61,6 +64,27 @@ jobs:
         run: |
           Rscript -e 'BiocManager::install(c("remotes", "rcmdcheck", "BiocCheck"), ask = FALSE, update = FALSE)'
           Rscript -e 'remotes::install_deps(dependencies = TRUE, repos = BiocManager::repositories())'
+
+      # Some Bioconductor devel packages can be missing from the devel repo
+      # while they wait to propagate; build any that are still missing from
+      # git.bioconductor.org. evmix (a scRepertoire import) was archived on
+      # CRAN, so install it from the CRAN archive.
+      - name: Install missing dependencies from source
+        run: |
+          Rscript -e '
+            repos <- BiocManager::repositories()
+            have <- function(p) requireNamespace(p, quietly = TRUE)
+            if (!have("evmix"))
+              remotes::install_url("https://cran.r-project.org/src/contrib/Archive/evmix/evmix_2.12.tar.gz",
+                                   repos = repos, upgrade = "never")
+            git_pkgs <- c("Rsamtools", "GenomicAlignments", "ShortRead",
+                          "SingleCellExperiment", "immApex", "scRepertoire")
+            for (p in git_pkgs) if (!have(p))
+              remotes::install_git(paste0("https://git.bioconductor.org/packages/", p),
+                                   repos = repos, upgrade = "never")
+            miss <- Filter(Negate(have), c(git_pkgs, "evmix"))
+            if (length(miss)) stop("Still missing: ", paste(miss, collapse = ", "))
+          '
 
       - name: R CMD check
         run: |
