@@ -1,4 +1,4 @@
 library(testthat)
-library(vdjdecontamR)
+library(vdjHopper)
 
-test_check("vdjdecontamR")
+test_check("vdjHopper")

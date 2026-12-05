@@ -1,33 +1,45 @@
 Package: vdjHopper
-Title: VDJ Decontamination and Cleaning Tools for Single-Cell VDJ Sequencing Data
+Title: Barcode-Hopping Decontamination for Single-Cell V(D)J Sequencing
 Version: 0.99.0
 Authors@R: c(
-    person(given = "Nick", family = "Borcherding", role = c("aut", "cre"), email = "ncborch@gmail.com"))
-Description: Provides a comprehensive suite of tools for cleaning and processing single-cell V(D)J sequencing data. The core functionality is the identification and removal of contaminating reads that arise from barcode hopping during library preparation. The package also provides an integrated workflow to run IgBLAST for V(D)J gene assignment on the decontaminated sequences. Finally, vdjHopper includes a novel Expectation-Maximization algorithm to perform TCR/BCR chain pairing, allowing for the imputation of missing chains and the identification of high-quality, dual-chain receptor pairs from the cleaned data.
+    person(given = "Nick", family = "Borcherding", role = c("aut", "cre"),
+           email = "ncborch@gmail.com"))
+Description: Identifies and removes reads that arise from barcode hopping
+    (index switching) between multiplexed single-cell V(D)J libraries, such as
+    10x Genomics Cell Ranger VDJ outputs. Cell barcode and UMI combinations
+    observed in more than one sample are resolved with a read-fraction rule,
+    and the affected reads, UMIs and contigs are removed. Cleaned contig
+    annotations are returned in 10x format for direct use with scRepertoire,
+    together with quality-control summaries, plots and per-cell metadata.
+    Optional helpers filter raw FASTQ files, pair TCR/BCR chains with an
+    Expectation-Maximization algorithm, and run IgBLAST on assembled contigs.
 License: MIT + file LICENSE
 Encoding: UTF-8
-LazyData: true
+Depends:
+    R (>= 4.6.0)
 Imports:
+    BiocParallel,
     data.table,
-    dplyr,
     ggplot2,
-    immReferent,
-    optparse,
     Rsamtools,
+    methods,
     ShortRead,
-    tidyr
+    stats,
+    utils
 Suggests:
     BiocStyle,
-    Biostrings
+    immReferent,
     knitr,
     rmarkdown,
-    roxygen2,
+    scRepertoire,
     spelling,
-    testthat
-Remotes:
-    BorchLab/immReferent
+    testthat (>= 3.0.0)
+biocViews: Software, ImmunoOncology, SingleCell, Sequencing, Preprocessing,
+    QualityControl
 VignetteBuilder: knitr
-RoxygenNote: 7.3.2
+Roxygen: list(markdown = TRUE)
+Config/testthat/edition: 3
 Language: en-US
 URL: https://github.com/BorchLab/vdjHopper/
 BugReports: https://github.com/BorchLab/vdjHopper/issues
+Config/roxygen2/version: 8.1.1

@@ -1,5 +1,4 @@
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
-# Need help debugging build failures? Start at https://github.com/r-lib/actions#where-to-find-help
 on:
   push:
     branches: [main, master]
@@ -21,11 +20,14 @@ jobs:
         config:
           - {os: macos-latest,   r: 'release'}
           - {os: windows-latest, r: 'release'}
-          - {os: ubuntu-latest,   r: 'release'}
+          - {os: ubuntu-latest,  r: 'release'}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # pak still maps R 4.6 to Bioconductor 3.23, whose scRepertoire imports
+      # the CRAN-archived evmix. Pin the current Bioconductor release.
+      R_BIOC_VERSION: "3.24"
 
     steps:
       - uses: actions/checkout@v4
@@ -35,7 +37,6 @@ jobs:
       - uses: r-lib/actions/setup-r@v2
         with:
           r-version: ${{ matrix.config.r }}
-          http-user-agent: ${{ matrix.config.http-user-agent }}
           use-public-rspm: true
 
       - uses: r-lib/actions/setup-r-dependencies@v2
@@ -47,3 +48,48 @@ jobs:
         with:
           upload-snapshots: true
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
+
+  bioc-check:
+    runs-on: ubuntu-latest
+    name: Bioconductor devel + BiocCheck
+    container: bioconductor/bioconductor_docker:devel
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          Rscript -e 'BiocManager::install(c("remotes", "rcmdcheck", "BiocCheck"), ask = FALSE, update = FALSE)'
+          Rscript -e 'remotes::install_deps(dependencies = TRUE, repos = BiocManager::repositories())'
+
+      # Some Bioconductor devel packages can be missing from the devel repo
+      # while they wait to propagate; build any that are still missing from
+      # git.bioconductor.org. evmix (a scRepertoire import) was archived on
+      # CRAN, so install it from the CRAN archive.
+      - name: Install missing dependencies from source
+        run: |
+          Rscript -e '
+            repos <- BiocManager::repositories()
+            have <- function(p) requireNamespace(p, quietly = TRUE)
+            if (!have("evmix"))
+              remotes::install_url("https://cran.r-project.org/src/contrib/Archive/evmix/evmix_2.12.tar.gz",
+                                   repos = repos, upgrade = "never")
+            git_pkgs <- c("Rsamtools", "GenomicAlignments", "ShortRead",
+                          "SingleCellExperiment", "immApex", "scRepertoire")
+            for (p in git_pkgs) if (!have(p))
+              remotes::install_git(paste0("https://git.bioconductor.org/packages/", p),
+                                   repos = repos, upgrade = "never")
+            miss <- Filter(Negate(have), c(git_pkgs, "evmix"))
+            if (length(miss)) stop("Still missing: ", paste(miss, collapse = ", "))
+          '
+
+      - name: R CMD check
+        run: |
+          Rscript -e 'rcmdcheck::rcmdcheck(args = c("--no-manual"), error_on = "warning", check_dir = "check")'
+
+      - name: BiocCheck
+        run: |
+          Rscript -e 'BiocCheck::BiocCheck(".", `new-package` = TRUE, `quit-with-status` = TRUE)'
