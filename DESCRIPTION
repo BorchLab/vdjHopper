@@ -18,7 +18,7 @@ Imports:
     tidyr
 Suggests:
     BiocStyle,
-    Biostrings
+    Biostrings,
     knitr,
     rmarkdown,
     roxygen2,
