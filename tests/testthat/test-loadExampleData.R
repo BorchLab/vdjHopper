@@ -1,0 +1,11 @@
+test_that("loadExampleData() copies a Cell Ranger-style layout", {
+    ex <- loadExampleData()
+    expect_named(ex, c("vdj_dir", "fastq_dir", "bams", "contigs", "truth"))
+    expect_identical(names(ex$bams), c("S1", "S2", "S3"))
+    expect_true(all(file.exists(ex$bams)))
+    expect_true(all(file.exists(paste0(ex$bams, ".bai"))))
+    expect_true(all(file.exists(ex$contigs)))
+    expect_true(all(dir.exists(file.path(ex$fastq_dir, names(ex$bams)))))
+    expect_s3_class(ex$truth, "data.frame")
+    expect_true(all(c("resolvable", "ambiguous") %in% ex$truth$type))
+})

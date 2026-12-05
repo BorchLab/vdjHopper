@@ -2,48 +2,43 @@
 % Please edit documentation in R/extdata.R
 \name{vdjHopper-extdata}
 \alias{vdjHopper-extdata}
-\title{Example Data Files in extdata}
+\title{Example data shipped with vdjHopper}
 \source{
+10x Genomics, "NSCLC Tumor TCR Enrichment from Amplified cDNA"
+(Cell Ranger 2.2.0):
 \url{https://www.10xgenomics.com/datasets/nsclc-tumor-tcr-enrichment-from-amplified-c-dna-1-standard-2-2-0}
 }
 \description{
-The package includes example raw data files in the `inst/extdata/` directory,
-accessible at runtime using [system.file()].
+\verb{inst/extdata/} holds two kinds of files:
+\itemize{
+\item \strong{Seed data} from the 10x Genomics NSCLC tumor TCR enrichment dataset
+(Cell Ranger 2.2.0, CC BY 4.0):
+\itemize{
+\item \code{all_contig_annotations.csv.gz}: Cell Ranger contig annotations.
+\item \code{all_contig.fasta.gz}: the assembled contig sequences.
 }
-\details{
-Files included:
-\describe{
-  \item{all_contig_annotations.csv.gz}{Cell Ranger filtered contig annotations.
-  Compressed CSV containing columns such as `barcode`, `chain`, `cdr3`,
-  `v_gene`, `j_gene`.}
-
-  \item{all_contig.fasta.gz}{Representative TCR sequences in FASTA format.}
-
-  \item{all_contig.fastq.gz}{Subset of raw reads in FASTQ format,
-  provided for demonstration only.}
+\item \strong{Synthetic multiplexed data} in \verb{example/}, built from the seed by
+\code{inst/scripts/make-example-data.R}. There are three samples (\code{S1}, \code{S2},
+\code{S3}), each with a Cell Ranger-style \verb{outs/} directory:
+\itemize{
+\item \code{all_contig.bam} (+ \code{.bai}): simulated reads with \code{CB}/\code{UB} tags.
+\item \code{filtered_contig_annotations.csv}: the 10x contig table.
+\item \code{all_contig.fasta}: the contig sequences.
 }
 
+It also contains \verb{fastq/<sample>/} with simulated R1/R2 reads, and
+\code{hopping_truth.csv} listing every injected barcode-hopping event with
+the expected outcome.
+}
 
-These files originate from the 10x Genomics NSCLC tumor TCR enrichment dataset
-(Cell Ranger v2.2.0). They are distributed under the 10x Genomics CC BY 4.0 license.
+The V(D)J calls, CDR3s and contig sequences are real. Read names, UMIs
+and read counts are simulated, so that the barcode-hopping ground truth
+is known.
 }
 \examples{
-# Path to the contig CSV
-contig_file <- system.file("extdata", "all_contig_annotations.csv.gz", package = "vdjHopper")
-head(read.csv(contig_file))
-
-# Path to FASTA
-fasta_file <- system.file("extdata", "all_contig.fasta.gz", package = "vdjHopper")
-if (requireNamespace("Biostrings", quietly = TRUE)) {
-  seqs <- Biostrings::readDNAStringSet(fasta_file)
-  seqs[1:3]
-}
-
-# Path to FASTQ
-fastq_file <- system.file("extdata", "all_contig.fastq.gz", package = "vdjHopper")
-if (requireNamespace("Biostrings", quietly = TRUE)) {
-  seqs <- Biostrings::readDNAStringSet(fastq_file)
-  seqs[1:3]
-}
+ex_dir <- system.file("extdata", "example", package = "vdjHopper")
+list.files(ex_dir, recursive = TRUE)
+truth <- read.csv(file.path(ex_dir, "hopping_truth.csv"))
+table(truth$type, truth$expected_removal)
 }
 \keyword{internal}

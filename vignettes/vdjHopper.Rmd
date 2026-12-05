@@ -1,143 +1,264 @@
 ---
-title: "Using vdjHopper to Clean and Process V(D)J Sequences"
-output: rmarkdown::html_vignette
+title: "Removing barcode hopping from single-cell V(D)J data with vdjHopper"
+author:
+- name: Nick Borcherding
+  email: ncborch@gmail.com
+date: "`r format(Sys.Date(), '%B %d, %Y')`"
+output:
+  BiocStyle::html_document:
+    toc_float: true
+package: vdjHopper
 vignette: >
-  %\VignetteIndexEntry{Using vdjHopper to Clean and Process V(D)J Sequences}
+  %\VignetteIndexEntry{Removing barcode hopping with vdjHopper}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
 ```{r setup, include = FALSE}
-knitr::opts_chunk$set(error=FALSE, 
-                      message=FALSE, 
-                      warning=FALSE, 
-                      tidy = FALSE)
-library(BiocStyle)
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE,
+                      fig.width = 6, fig.height = 4)
+has_screp <- requireNamespace("scRepertoire", quietly = TRUE)
 ```
 
+# Introduction
 
-## Introduction
+Single-cell V(D)J libraries from several samples are usually pooled and
+sequenced together. On patterned flow cells, a small fraction of reads can
+pick up the sample index of a different library, an effect called *barcode
+hopping* or *index switching*. Hopped reads keep their original cell barcode
+and UMI. In the receiving sample they either add to a real cell with the same
+barcode or, more often, form a **phantom cell** that carries a clonotype from
+another sample. In repertoire analyses, phantom cells look like clones
+shared between samples or individuals, which can distort clonal overlap,
+tracking and diversity estimates.
 
-In single-cell sequencing experiments, particularly with the 10x Genomics platform, a phenomenon known as "barcode hopping" or "index switching" can occur. This results in reads from one cell being incorrectly assigned the cell barcode of another. In VDJ sequencing, where we are analyzing T-cell receptor (TCR) or B-cell receptor (BCR) sequences, this can lead to the incorrect assignment of a VDJ sequence to a cell, confounding downstream analyses.
+`vdjHopper` uses the fact that the combination of a cell barcode and a UMI
+(a *cellUMI*) is essentially unique to one library:
 
-The `vdjHopper` package provides a workflow to identify and remove these contaminating reads, ensuring higher data quality. It also includes functions to streamline the use of IgBLAST for V(D)J annotation and to perform chain pairing. This vignette walks through the major workflows.
+1. Read the `CB`/`UB` tags and contig assignments from each sample's Cell
+   Ranger `all_contig.bam`.
+2. Find cellUMIs present in more than one sample.
+3. If one sample holds at least `contamination_threshold` of a cellUMI's
+   reads, keep it there and remove it from the others. Otherwise remove it
+   everywhere.
+4. Carry the removals through to contigs, cells and (optionally) raw FASTQs.
 
-```{r}
+The cleaned contig tables are standard 10x `filtered_contig_annotations` and
+go straight into `r BiocStyle::Biocpkg("scRepertoire")`.
+
+# Installation
+
+```{r install, eval = FALSE}
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
+    install.packages("BiocManager")
+}
+BiocManager::install("vdjHopper")
+```
+
+```{r library}
 library(vdjHopper)
-library(data.table)
-library(ggplot2)
 ```
 
-## Example Data Setup
+# Example data
 
-The `vdjHopper` package includes example data from a 10x Genomics experiment. We can use the `load_extdata()` function to set up this data in a temporary directory that mimics the structure of a real Cell Ranger output.
+`vdjHopper` ships a small synthetic three-sample dataset built from real 10x
+TCR contigs (see `?"vdjHopper-extdata"` and `inst/scripts/`). Barcode
+hopping was injected with a known ground truth:
 
-```{r load-extdata, eval=TRUE}
-# Set up the temporary data paths
-temp_data_paths <- load_extdata()
-vdj_dir <- temp_data_paths$vdj_dir
-fastq_dir <- temp_data_paths$fastq_dir
+* **resolvable** events, where a whole donor cell hops into the next sample
+  with 1 read per UMI;
+* **ambiguous** events, where two UMIs are shared with similar read counts;
+* three genuine **barcode collisions**, where two real cells share a barcode
+  but not their UMIs. These must not be flagged.
 
-# List the contents to see the structure
-list.files(vdj_dir, recursive = TRUE)
-list.files(fastq_dir, recursive = TRUE)
+`loadExampleData()` copies the data into a temporary directory with the Cell
+Ranger layout:
+
+```{r example}
+ex <- loadExampleData()
+list.files(ex$vdj_dir, recursive = TRUE)
+table(ex$truth$type, ex$truth$expected_removal)
 ```
 
-## Analyzing the Data Before Decontamination
+# Running the workflow
 
-Before running the pipeline, let's inspect the `all_contig_annotations.csv` file to understand the state of our data. This file contains information about the VDJ contigs assigned to each cell.
+Point `runDecontamination()` at a directory of Cell Ranger VDJ outputs (one
+sub-directory per sample). You can also pass a named vector of BAM files
+together with `contigs =`.
 
-```{r load-before-data, eval=TRUE}
-# Path to the annotations file
-annotations_file <- file.path(vdj_dir, "sample1", "outs", "all_contig_annotations.csv.gz")
-
-# Load the data
-before_data <- fread(annotations_file)
-
-# Display the first few rows
-head(before_data)
+```{r run}
+res <- runDecontamination(ex$vdj_dir, contamination_threshold = 0.8)
+res
 ```
 
-### Pre-Decontamination Plots
+Each step is also exported, in case you want to inspect or customize the
+intermediate tables:
 
-We can create some plots to visualize the data. Let's look at the distribution of UMI counts per contig and the number of chains per cell.
+```{r steps}
+cell_umis <- extractCellUMIs(ex$bams)
+contaminants <- identifyContaminants(cell_umis)
+head(contaminants)
 
-```{r plots-before, eval=TRUE, fig.width=7, fig.height=5}
-# Plot 1: Histogram of UMI counts
-ggplot(before_data, aes(x = umis)) +
-  geom_histogram(binwidth = 1, fill = "#56106E", alpha = 0.7) +
-  ggtitle("Distribution of UMI Counts per Contig (Before Decontamination)") +
-  xlab("UMI Count") +
-  ylab("Frequency") +
-  theme_minimal()
-
-# Plot 2: Bar chart of chains per cell
-chains_per_cell <- before_data[, .N, by = barcode]
-ggplot(chains_per_cell, aes(x = as.factor(N))) +
-  geom_bar(fill = "#F98C0A", alpha = 0.7) +
-  ggtitle("Number of Chains per Cell (Before Decontamination)") +
-  xlab("Number of Chains") +
-  ylab("Number of Cells") +
-  theme_minimal()
+removals <- resolveContaminants(contaminants, contamination_threshold = 0.8)
+head(removals)
 ```
 
-## Running the Decontamination Pipeline
+On the synthetic data, every injected event is resolved as expected:
 
-Now, we can run the `run_decontamination_pipeline` function. For this vignette, we will focus only on the decontamination step.
+```{r truth}
+truth <- ex$truth
+expected <- unique(rbind(
+    data.frame(sample = truth$recipient_sample, cell_umi = truth$cell_umi),
+    with(truth[truth$expected_removal == "both", ],
+         data.frame(sample = source_sample, cell_umi = cell_umi))
+))
+found <- paste(res$removals$sample, res$removals$cell_umi)
+c(expected = nrow(expected),
+  recovered = sum(paste(expected$sample, expected$cell_umi) %in% found),
+  false_positives = sum(!found %in% paste(expected$sample,
+                                          expected$cell_umi)))
+```
 
-```{r run-pipeline, eval=FALSE}
-# In a real session, you would run this:
-# Note: This is not evaluated in the vignette to save time and avoid
-# dependency issues in this demonstration.
-output_dir <- tempfile("decontam_output_")
-run_decontamination_pipeline(
-  vdj_dir = vdj_dir,
-  fastq_dir = fastq_dir,
-  output_dir = output_dir
+# Quality control
+
+## Per-sample summary
+
+```{r summary}
+summarizeContamination(res)
+plotContaminationSummary(res)
+```
+
+## Where did the reads come from?
+
+`hoppingMatrix()` counts hopped cellUMIs by source sample (where they were
+kept) and recipient sample (where they were removed). Ambiguous cellUMIs,
+which were removed everywhere, have no known source and are not counted.
+
+```{r matrix, fig.width = 5}
+hoppingMatrix(res)
+plotHoppingMatrix(res)
+```
+
+## Choosing the threshold
+
+`plotSwapFraction()` shows, for each shared cellUMI, the fraction of its
+reads in the dominant sample. Hopped molecules pile up near 1. Values near
+`1 / n_samples` cannot be assigned to a source. Pick a threshold that
+separates the two groups.
+
+```{r swap}
+plotSwapFraction(res)
+```
+
+# Using the cleaned contigs with scRepertoire
+
+`res$contigs` is a named list of 10x contig tables with corrected `umis` and
+`reads`. Phantom contigs are dropped, and a `vdjhopper_umis_removed` column
+is added. It can be passed straight to `combineTCR()`:
+
+```{r screp, eval = has_screp}
+library(scRepertoire)
+raw_clones <- combineTCR(res$contigs_raw, samples = names(res$contigs_raw))
+clean_clones <- combineTCR(res$contigs, samples = names(res$contigs))
+
+shared_clones <- function(x) {
+    ct <- unlist(lapply(x, function(d) unique(d$CTstrict)))
+    sum(table(ct) > 1)
+}
+c(before = shared_clones(raw_clones), after = shared_clones(clean_clones))
+```
+
+Barcode hopping made clones look shared between samples. After cleaning,
+none are.
+
+```{r overlap, eval = has_screp, fig.width = 5}
+clonalOverlap(raw_clones, method = "raw") + ggplot2::ggtitle("Before")
+clonalOverlap(clean_clones, method = "raw") + ggplot2::ggtitle("After")
+```
+
+To use `scRepertoire::loadContigs()`, write the cleaned tables to disk:
+
+```{r write, eval = has_screp}
+out_dir <- file.path(tempdir(), "vdjhopper_contigs")
+cleaned <- cleanContigs(cell_umis, removals, ex$contigs,
+                        output_dir = out_dir)
+contig_list <- loadContigs(out_dir, format = "10X")
+names(contig_list)
+```
+
+# Per-cell metadata
+
+`getCellHopping()` returns one row per cell, keyed `<sample>_<barcode>`, the
+same key used by `combineTCR()` and `combineExpression()`. Phantom cells
+have `all_contigs_removed = TRUE`. You can add the table to a Seurat object
+with `Seurat::AddMetaData(obj, getCellHopping(res))`, or join it to the
+`colData()` of a `SingleCellExperiment`, to flag or remove these barcodes in
+the gene-expression data too.
+
+```{r cells}
+hop <- getCellHopping(res)
+head(hop[order(-hop$frac_removed), ])
+table(sample = hop$sample, phantom = hop$all_contigs_removed)
+```
+
+# Cleaning raw FASTQs
+
+If you would rather rerun `cellranger vdj` on decontaminated reads, give
+`fastq_dir` and `output_dir`. All reads of each removed cellUMI are dropped
+from every FASTQ file of the sample (R1, R2, ...), so mates stay in sync.
+
+```{r fastq}
+out <- tempfile("vdjhopper_")
+res_fq <- runDecontamination(ex$vdj_dir, fastq_dir = ex$fastq_dir,
+                             output_dir = out, verbose = FALSE)
+res_fq$fastq
+```
+
+# Chain pairing
+
+Cells sometimes come out with only one receptor chain. `pairChains()`
+estimates chain-pair frequencies from fully paired cells with an EM
+algorithm, using single-chain cells as observations with a missing partner.
+It imputes a partner only when the partner was seen with that chain in at
+least `min_support` paired cells and its posterior probability is at least
+`min_posterior`.
+
+```{r pair}
+pairs <- pairChains(res$contigs, chain_type = "TCR")
+table(pairs$status)
+pairs[pairs$imputed, ]
+```
+
+`output = "contigs"` returns the input contig tables with the imputed chains
+appended (`imputed = TRUE`, `umis = 0`), ready for `combineTCR()`:
+
+```{r pair-contigs, eval = has_screp}
+paired_contigs <- pairChains(res$contigs, output = "contigs")
+paired_clones <- combineTCR(paired_contigs, samples = names(paired_contigs))
+```
+
+# Re-annotating contigs with IgBLAST
+
+`vdjHopper` also wraps IgBLAST for re-annotating contigs, for example
+against a newer IMGT release. This needs NCBI IgBLAST and BLAST+ installed,
+so the chunk below is not evaluated. `createIgBlastDb()` gets germlines
+through `r BiocStyle::Biocpkg("immReferent")`. `exportTo10x()` converts the
+AIRR output to 10x format, taking `cdr3` from the junction so clonotypes
+match Cell Ranger.
+
+```{r igblast, eval = FALSE}
+db <- createIgBlastDb("human", receptor = "tcr", outdir = "igblast_db")
+airr_file <- runIgBlast(
+    file.path(ex$vdj_dir, "S1", "outs", "all_contig.fasta"),
+    igdata = "/path/to/igblast",   # contains internal_data/, optional_file/
+    receptor = "tcr",
+    vdb = db[["v"]], ddb = db[["d"]], jdb = db[["j"]]
 )
+reannotated <- exportTo10x(airr_file, contigs = ex$contigs[["S1"]])
 ```
 
-## Analyzing the Data After Decontamination
+# Session information
 
-After running the pipeline, a new set of cleaned FASTQ files and potentially new annotation files would be generated. Since we did not run the pipeline in this vignette, we will simulate the "after" data by removing some of the contigs with low UMI counts, which is a typical outcome of the decontamination process.
-
-```{r simulate-after-data, eval=TRUE}
-# Simulate the effect of decontamination by removing low-UMI contigs
-# This is for demonstration purposes only.
-after_data <- before_data[umis > 1]
-
-# Also, let's simulate the removal of some single-chain cells
-# by removing a few barcodes that only had one chain.
-barcodes_to_keep <- after_data[, .N, by = barcode][N > 1, barcode]
-after_data <- after_data[barcode %in% barcodes_to_keep]
-```
-
-### Post-Decontamination Plots
-
-Now let's generate the same plots with the simulated "after" data. We expect to see fewer contigs with low UMI counts and a shift in the distribution of chains per cell.
-
-```{r plots-after, eval=TRUE, fig.width=7, fig.height=5}
-# Plot 1: Histogram of UMI counts after decontamination
-ggplot(after_data, aes(x = umis)) +
-  geom_histogram(binwidth = 1, fill = "seagreen", alpha = 0.7) +
-  ggtitle("Distribution of UMI Counts per Contig (After Decontamination)") +
-  xlab("UMI Count") +
-  ylab("Frequency") +
-  theme_minimal()
-
-# Plot 2: Bar chart of chains per cell after decontamination
-chains_per_cell_after <- after_data[, .N, by = barcode]
-ggplot(chains_per_cell_after, aes(x = as.factor(N))) +
-  geom_bar(fill = "darkorange", alpha = 0.7) +
-  ggtitle("Number of Chains per Cell (After Decontamination)") +
-  xlab("Number of Chains") +
-  ylab("Number of Cells") +
-  theme_minimal()
-```
-
-These plots demonstrate how `vdjHopper` can clean the data, removing low-confidence contigs and enriching for cells with robustly identified VDJ chains.
-
-```{r cleanup, include=FALSE}
-# Clean up the temporary directory
-unlink(dirname(vdj_dir), recursive = TRUE)
+```{r session}
+sessionInfo()
 ```
